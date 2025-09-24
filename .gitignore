@@ -1,0 +1,7 @@
+# .gitignore 
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+crash.log
+*.auto.tfvars
