@@ -1,6 +1,6 @@
-# main.tf
+#main.tf
 terraform {
-  required_version = "~> 1.6.0"
+  required_version = ">= 1.6.0"
 
   required_providers {
     scaleway = {
@@ -11,54 +11,106 @@ terraform {
 }
 
 provider "scaleway" {
-  access_key = var.access_key
-  secret_key = var.secret_key
+  access_key      = var.access_key
+  secret_key      = var.secret_key
   organization_id = var.organization_id
-  project_id = var.project_id
-  zone = var.scaleway_zone
-  region = regex("^[a-z]{2}-[a-z]{3}", var.scaleway_zone)
-}
-
-resource "scaleway_instance_security_group" "vpn_security_wall" {
-  name = "openvpn-security"
-  zone = var.scaleway_zone
-
-  inbound_default_policy = "drop"
-  outbound_default_policy = "accept"
-
-  inbound_rule {
-    action = "accept"
-    port = var.ssh_port
-    protocol = "TCP"
-    ip_range = "0.0.0.0/0"
-  }
-
-  inbound_rule {
-    action = "accept"
-    port = var.vpn_port
-    protocol = "UDP"
-    ip_range = "0.0.0.0/0"
-  }
-}
-
-resource "scaleway_instance_server" "vpn_server" {
-  name = "openvpn"
-  zone = var.scaleway_zone
-  type = var.instance_type
-  image = var.instance_image
-  ip_id = scaleway_instance_ip.public.id
-
-  security_group_id = scaleway_instance_security_group.vpn_security_wall.id
-
-  user_data = {
-    "cloud-init" = file("${path.module}/cloud-init.yaml")
-  }
-
-  tags = ["vpn", "opentofu-project", "PE-1156"]
+  project_id      = var.project_id
+  zone            = var.scaleway_zone
+  region          = regex("^[a-z]{2}-[a-z]{3}", var.scaleway_zone)
 }
 
 resource "scaleway_instance_ip" "public" {
   zone = var.scaleway_zone
 }
 
+resource "scaleway_instance_security_group" "vpn" {
+  name                    = "openvpn-sg"
+  zone                    = var.scaleway_zone
+  inbound_default_policy  = "drop"
+  outbound_default_policy = "accept"
 
+  inbound_rule {
+    action = "accept"
+    protocol = "TCP"
+    port = var.ssh_port
+  }
+
+  inbound_rule {
+    action = "accept"
+    protocol = "UDP"
+    port     = var.vpn_port
+  }
+}
+
+resource "scaleway_instance_server" "vpn" {
+  name              = "openvpn-server"
+  zone              = var.scaleway_zone
+  type              = var.instance_type
+  image             = var.instance_image
+  ip_id             = scaleway_instance_ip.public.id
+  security_group_id = scaleway_instance_security_group.vpn.id
+  tags              = ["vpn", "terraform"]
+
+  user_data = {
+    cloud-init = templatefile("${path.module}/cloud-init.yaml", {
+      vpn_port     = var.vpn_port
+      client_names = join(" ", var.client_names)
+      server_name  = var.server_name
+    })
+  }
+}
+
+resource "null_resource" "wait_and_fetch_clients" {
+  triggers = {
+    server_id = scaleway_instance_server.vpn.id
+    clients   = join(",", var.client_names)
+  }
+
+  provisioner "local-exec" {
+    command = <<-EOT
+      echo "Waiting for server to be ready..."
+      
+      # SSH hazır olana kadar bekle (max 1 dakika)
+      max_attempts=12
+      attempt=0
+      while [ $attempt -lt $max_attempts ]; do
+        if ssh -o ConnectTimeout=2 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -i ${pathexpand(var.ssh_private_key_path)} -p ${var.ssh_port} \
+            ${var.ssh_user}@${scaleway_instance_ip.public.address} "echo 'SSH ready'" 2>/dev/null; then
+          echo "SSH connection established"
+          break
+        fi
+        sleep 5
+        attempt=$((attempt + 1))
+      done
+      
+      if [ $attempt -eq $max_attempts ]; then
+        echo "Failed to establish SSH connection after 60 seconds"
+        exit 1
+      fi
+      
+      # Cloud-init'in bitmesini bekle (max 2 dakika)
+      ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+          -i ${pathexpand(var.ssh_private_key_path)} -p ${var.ssh_port} \
+          ${var.ssh_user}@${scaleway_instance_ip.public.address} \
+          "timeout 120 cloud-init status --wait || true"
+      
+      # Client dosyalarını indir
+      echo "Fetching client configurations..."
+      mkdir -p ${path.module}/clients
+      
+      for client in ${join(" ", var.client_names)}; do
+        scp -P ${var.ssh_port} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -i ${pathexpand(var.ssh_private_key_path)} \
+            ${var.ssh_user}@${scaleway_instance_ip.public.address}:/root/clients/$client.ovpn \
+            ${path.module}/clients/$client.ovpn 2>/dev/null && echo "Downloaded: $client.ovpn" || echo "Failed: $client.ovpn"
+      done
+      
+      echo "📁 Client configurations saved to: ${path.module}/clients/"
+    EOT
+    
+    interpreter = ["bash", "-c"]
+  }
+
+  depends_on = [scaleway_instance_server.vpn]
+}

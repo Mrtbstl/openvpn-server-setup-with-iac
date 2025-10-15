@@ -1,28 +1,23 @@
 #cloud-config
-apt:
-  preserve_sources_list: true
-  sources:
-    archive.ubuntu.com:
-      source: "deb $MIRROR $RELEASE main"
-
+package_update: true
+package_upgrade: false
 packages:
   - openvpn
-  - easy-rsa  
-  - ufw       
-
-runcmd:
-  - make-cadir /etc/openvpn/easy-rsa
-  - cd /etc/openvpn/easy-rsa
-  - ./easyrsa init-pki
-  - echo "openvpn-ca" | ./easyrsa build-ca nopass
-  - ./easyrsa build-server-full server nopass
-  - ./easyrsa gen-dh
+  - easy-rsa
+  - ufw
+  - curl
+  - iptables-persistent
 
 write_files:
-  - path: /etc/openvpn/server.conf
+  - path: /etc/sysctl.d/99-ipforward.conf
     permissions: '0644'
     content: |
-      port 1194
+      net.ipv4.ip_forward=1
+
+  - path: /etc/openvpn/server/server.conf
+    permissions: '0644'
+    content: |
+      port ${vpn_port}
       proto udp
       dev tun
       ca /etc/openvpn/easy-rsa/pki/ca.crt
@@ -40,16 +35,106 @@ write_files:
       persist-key
       persist-tun
       status /var/log/openvpn/openvpn-status.log
+      log /var/log/openvpn/openvpn.log
       verb 3
       explicit-exit-notify 1
 
+  - path: /root/setup-vpn.sh
+    permissions: '0755'
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      
+      VPN_PORT="${vpn_port}"
+      CLIENTS="${client_names}"
+      
+      echo "Starting OpenVPN setup..."
+      
+      echo "Setting up PKI..."
+      if [ -d /usr/share/easy-rsa ]; then
+        cp -r /usr/share/easy-rsa/* /etc/openvpn/easy-rsa/
+      else
+        make-cadir /etc/openvpn/easy-rsa
+      fi
+      
+      cd /etc/openvpn/easy-rsa
+      
+      # Build PKI (Batch mode - no prompts)
+      export EASYRSA_BATCH=1
+      ./easyrsa init-pki
+      echo "yes" | ./easyrsa build-ca nopass
+      ./easyrsa build-server-full server nopass
+      ./easyrsa gen-dh
+      
+      mkdir -p /var/log/openvpn
+      
+      echo "Configuring firewall..."
+      ufw allow 22/tcp
+      ufw allow $VPN_PORT/udp
+      
+      # Configure UFW for NAT
+      sed -i 's/DEFAULT_FORWARD_POLICY="DROP"/DEFAULT_FORWARD_POLICY="ACCEPT"/' /etc/default/ufw
+      
+      PRIMARY_NIC=$(ip -4 route ls | grep default | awk '{print $5}' | head -1)
+      
+      # Add NAT rules
+      cat > /etc/ufw/before.rules.tmp <<EOF
+      # NAT table rules
+      *nat
+      :POSTROUTING ACCEPT [0:0]
+      -A POSTROUTING -s 10.8.0.0/24 -o $PRIMARY_NIC -j MASQUERADE
+      COMMIT
+      
+      EOF
+      cat /etc/ufw/before.rules >> /etc/ufw/before.rules.tmp
+      mv /etc/ufw/before.rules.tmp /etc/ufw/before.rules
+      
+      # Apply sysctl settings
+      sysctl -p /etc/sysctl.d/99-ipforward.conf
+      
+      ufw --force enable
+      systemctl enable openvpn-server@server
+      systemctl start openvpn-server@server
+      
+      echo "Generating client configurations..."
+      mkdir -p /root/clients
+      SERVER_IP=$(curl -s -4 ifconfig.me || curl -s -4 icanhazip.com)
+      
+      for CLIENT in $CLIENTS; do
+        echo "Creating config for $CLIENT..."
+        ./easyrsa build-client-full "$CLIENT" nopass
+        
+        cat > /root/clients/$CLIENT.ovpn <<EOF
+      client
+      dev tun
+      proto udp
+      remote $SERVER_IP $VPN_PORT
+      resolv-retry infinite
+      nobind
+      persist-key
+      persist-tun
+      remote-cert-tls server
+      cipher AES-256-GCM
+      verb 3
+      <ca>
+      $(cat /etc/openvpn/easy-rsa/pki/ca.crt)
+      </ca>
+      <cert>
+      $(sed -n '/BEGIN CERTIFICATE/,/END CERTIFICATE/p' /etc/openvpn/easy-rsa/pki/issued/$CLIENT.crt)
+      </cert>
+      <key>
+      $(cat /etc/openvpn/easy-rsa/pki/private/$CLIENT.key)
+      </key>
+      EOF
+        chmod 600 /root/clients/$CLIENT.ovpn
+      done
+      
+      echo "OpenVPN setup completed!"
+      
+      # Marker dosyası oluştur (Terraform bunu bekleyecek)
+      touch /var/lib/cloud/instance/vpn-setup-complete
+      echo "$(date '+%Y-%m-%d %H:%M:%S') - VPN Setup Completed" > /root/setup-timestamp.txt
 
 runcmd:
-  - sed -i 's/#net.ipv4.ip_forward=1/net.ipv4.ip_forward=1/' /etc/sysctl.conf
-  - sysctl -p
-  - ufw allow 1194/udp  
-  - ufw allow 22/tcp    
-  - "sed -i 's/DEFAULT_FORWARD_POLICY=\"DROP\"/DEFAULT_FORWARD_POLICY=\"ACCEPT\"/' /etc/default/ufw"
-  - ufw --force enable
-  - systemctl start openvpn@server
-  - systemctl enable openvpn@server
+  - mkdir -p /etc/openvpn/easy-rsa
+  - bash /root/setup-vpn.sh 2>&1 | tee /var/log/vpn-setup.log
