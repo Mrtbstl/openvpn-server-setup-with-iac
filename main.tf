@@ -120,7 +120,7 @@ resource "null_resource" "wait_and_fetch_clients" {
           exit 1
         fi
 
-        echo "Cloud-init status: $status ($elapsed seconds elapsed)"
+        echo "Cloud-init $status ($elapsed seconds elapsed)"
         sleep 3
         elapsed=$((elapsed + 3))
       done
