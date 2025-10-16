@@ -2,6 +2,7 @@
 
 load 'test/test_helper/bats-support/load'
 load 'test/test_helper/bats-assert/load'
+load 'test/test_helper/bats-file/load'
 
 # Setup: Get IP address
 setup() {
@@ -29,10 +30,10 @@ setup() {
 
 # Test 4: Does client configs exist in local?
 @test "Client configs exist locally" {
-  [ -d "clients" ]
+  assert_dir_exists "clients"
   
-  run bash -c "ls clients/*.ovpn 2>/dev/null | wc -l"
-  refute_output "0"
+  assert_file_exists clients/client1.ovpn
+  assert_file_exists clients/client2.ovpn
 }
 
 # Test 5: OpenVPN control with SSH
@@ -43,8 +44,8 @@ setup() {
       -o LogLevel=ERROR \
       -i "$SSH_KEY" \
       root@"$VPN_IP" \
-      "systemctl is-active openvpn-server@server"
-  
+      "systemctl is-active --no-pager openvpn-server@server"
+
   assert_success
   assert_output --partial "active"
 }

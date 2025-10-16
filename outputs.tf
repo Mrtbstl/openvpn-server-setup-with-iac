@@ -1,5 +1,3 @@
-# outputs.tf
-
 output "server_public_ip" {
   value       = scaleway_instance_ip.public.address
   description = "OpenVPN server public IP address"
