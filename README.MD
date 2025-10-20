@@ -1,8 +1,8 @@
-OpenVPN Server on Scaleway with OpenTofu (IaC)
+# OpenVPN Server on Scaleway with OpenTofu (IaC)
 
 This project provisions an OpenVPN server on the Scaleway cloud platform using OpenTofu. It’s a beginner Infrastructure as Code (IaC) project that automates server creation, configuration, and testing.
 
-📋 Features
+## 📋 Features
 OpenTofu: Manages all cloud resources (server, IP, security group).
 
 Cloud-Init: Bootstraps the server on its first boot to install OpenVPN, Easy-RSA, and UFW (firewall).
@@ -13,7 +13,7 @@ Bats-Core: Runs automated tests to verify the deployment was successful.
 
 ⸻
 
-🏗️ How it Works (The Flow)
+## 🏗️ How it Works (The Flow)
 
 When you run tofu apply, OpenTofu reads main.tf.
 
@@ -44,7 +44,7 @@ Once complete, OpenTofu displays the server’s public IP and other outputs.
 
 ⸻
 
-🔧 Setup and Usage
+## 🔧 Setup and Usage
 
 Prerequisites
 	•	OpenTofu (or Terraform v1.6.0+).
@@ -61,7 +61,7 @@ Prerequisites
 Configuration
 
 Create a file named terraform.tfvars in the root of the project and add your Scaleway credentials:
-
+```
 # terraform.tfvars
 access_key      = "SCWXXXXXXXXXXXXXXXXX"
 secret_key      = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
@@ -73,7 +73,7 @@ organization_id = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 
 # Optional: Change the client names
 # client_names = ["laptop", "phone"]
-
+```
 
 ⸻
 
@@ -99,10 +99,10 @@ Type yes to confirm.
 
 ⸻
 
-🧪 Testing with Bats-Core
+## 🧪 Testing with Bats-Core
 
 To run the tests, first deploy your infrastructure (tofu apply), then run:
-
+```
 # Make sure you have the helper modules (support, assert, file)
 # git submodule add https://github.com/bats-core/bats-support.git test/test_helper/bats-support
 # git submodule add https://github.com/bats-core/bats-assert.git test/test_helper/bats-assert
@@ -110,7 +110,7 @@ To run the tests, first deploy your infrastructure (tofu apply), then run:
 
 # Run the test suite
 bats test/test.bats
-
+```
 
 ⸻
 
@@ -119,14 +119,14 @@ Understanding the Bats Commands
 Example: Testing if the SSH port is open
 
 With Bats:
-
+```
 @test "SSH port is open" {
   run timeout 3 bash -c "echo > /dev/tcp/$VPN_IP/22"
   assert_success
 }
-
+```
 Without Bats (Plain Bash):
-
+```
 echo "Test: SSH port is open"
 timeout 3 bash -c "echo > /dev/tcp/$VPN_IP/22"
 status=$?
@@ -136,41 +136,41 @@ if [ $status -ne 0 ]; then
   exit 1
 fi
 echo "Success: SSH port is open"
-
+```
 
 ⸻
 
 Example: Checking if the IP variable exists
 
 With Bats:
-
+```
 @test "Server IP exists" {
   assert_not_equal "$VPN_IP" ""
 }
-
+```
 Without Bats (Plain Bash):
-
+```
 echo "Test: Server IP exists"
 if [ -z "$VPN_IP" ]; then
   echo "Failure: $VPN_IP is empty!"
   exit 1
 fi
 echo "Success: Server IP is $VPN_IP"
-
+```
 
 ⸻
 
 Example: Checking for local client files
 
 With Bats:
-
+```
 @test "Client configs exist locally" {
   assert_dir_exists "clients"
   assert_file_exists clients/client1.ovpn
 }
-
+```
 Without Bats (Plain Bash):
-
+```
 echo "Test: Client configs exist locally"
 if [ ! -d "clients" ]; then
   echo "Failure: 'clients' directory not found!"
@@ -182,14 +182,14 @@ if [ ! -f "clients/client1.ovpn" ]; then
   exit 1
 fi
 echo "Success: Client files are present"
-
+```
 
 ⸻
 
 Example: Checking if the OpenVPN service is “active”
 
 With Bats:
-
+```
 @test "OpenVPN is running on server" {
   run ssh -o ... root@"$VPN_IP" \
       "systemctl is-active --no-pager openvpn-server@server"
@@ -197,9 +197,9 @@ With Bats:
   assert_success
   assert_output --partial "active"
 }
-
+```
 Without Bats (Plain Bash):
-
+```
 echo "Test: OpenVPN is running on server"
 output=$(ssh -o ... root@"$VPN_IP" \
          "systemctl is-active --no-pager openvpn-server@server")
@@ -216,3 +216,4 @@ if ! echo "$output" | grep -q "active"; then
   exit 1
 fi
 echo "Success: OpenVPN service is active"
+```
