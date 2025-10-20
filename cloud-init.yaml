@@ -130,9 +130,6 @@ write_files:
       done
       
       echo "OpenVPN setup completed!"
-      
-      # Marker dosyası oluştur (Terraform bunu bekleyecek)
-      touch /var/lib/cloud/instance/vpn-setup-complete
       echo "$(date '+%Y-%m-%d %H:%M:%S') - VPN Setup Completed" > /root/setup-timestamp.txt
 
 runcmd:
