@@ -1,4 +1,5 @@
 #main.tf
+
 terraform {
   required_version = ">= 1.6.0"
 
@@ -70,7 +71,7 @@ resource "null_resource" "wait_and_fetch_clients" {
     command = <<-EOT
       echo "Waiting for server to be ready..."
       
-      # SSH hazır olana kadar bekle (max 1 dakika)
+      # Wait until the SSH is ready (max 1 min)
       max_attempts=12
       attempt=0
       while [ $attempt -lt $max_attempts ]; do
@@ -89,13 +90,47 @@ resource "null_resource" "wait_and_fetch_clients" {
         exit 1
       fi
       
-      # Cloud-init'in bitmesini bekle (max 2 dakika)
-      ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      # Wait for Cloud-init to finish (max 2 min)
+      wait_limit=120
+      elapsed=0
+      while [ $elapsed -lt $wait_limit ]; do
+        #CHECK WITH FILE
+        if ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -i ${pathexpand(var.ssh_private_key_path)} -p ${var.ssh_port} \
+            ${var.ssh_user}@${scaleway_instance_ip.public.address} \
+            "test -f /var/lib/cloud/instance/boot-finished" 2>/dev/null; then
+            echo "Cloud-init completed successfully"
+            break
+        fi
+
+        echo "File non-existent"
+      
+        #CHECK WITH STATUS
+        status=$(ssh -o ConnectTimeout=2 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
           -i ${pathexpand(var.ssh_private_key_path)} -p ${var.ssh_port} \
           ${var.ssh_user}@${scaleway_instance_ip.public.address} \
-          "timeout 120 cloud-init status --wait || true"
-      
-      # Client dosyalarını indir
+          "cloud-init status 2>/dev/null || echo 'running' " 2>/dev/null)
+        
+        if [ "$status" = "done" ]; then
+          echo "Cloud-init status: done"
+          sleep 2 #AI reccomendation:Small buffer for files to be written
+          break
+        elif [ "$status" = "error" ]; then
+          echo "Cloud-init failed"
+          exit 1
+        fi
+
+        echo "Cloud-init $status ($elapsed seconds elapsed)"
+        sleep 3
+        elapsed=$((elapsed + 3))
+      done
+
+      if [ $elapsed -ge $wait_limit ]; then
+        echo "Timeout waiting for cloud-init after \$wait_limit seconds"
+        exit 1
+      fi
+
+      # Download client files
       echo "Fetching client configurations..."
       mkdir -p ${path.module}/clients
       
@@ -106,7 +141,7 @@ resource "null_resource" "wait_and_fetch_clients" {
             ${path.module}/clients/$client.ovpn 2>/dev/null && echo "Downloaded: $client.ovpn" || echo "Failed: $client.ovpn"
       done
       
-      echo "📁 Client configurations saved to: ${path.module}/clients/"
+      echo "Client configurations saved to: ${path.module}/clients/"
     EOT
     
     interpreter = ["bash", "-c"]
