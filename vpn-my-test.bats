@@ -36,20 +36,7 @@ setup() {
   assert_file_exists clients/client2.ovpn
 }
 
-# Test 5: Check if OpenVPN daemon is running in container
-@test "OpenVPN is running on server" {
-  run ssh -o ConnectTimeout=5 \
-      -o StrictHostKeyChecking=no \
-      -o UserKnownHostsFile=/dev/null \
-      -o LogLevel=ERROR \
-      -i "$SSH_KEY" \
-      root@"$VPN_IP" \
-      "docker exec openvpn pgrep openvpn"
-
-  assert_success
-}
-
-# Test 6: Does Docker daemon is running?
+# Test 5: Does Docker daemon is running?
 @test "Docker daemon is running" {
   run ssh -o ConnectTimeout=5 \
       -o StrictHostKeyChecking=no \
@@ -63,7 +50,7 @@ setup() {
   assert_output "active"
 }
 
-# Test 7: Does OpenVPN container exists and is it running?
+# Test 6: Does OpenVPN container exists and is it running?
 @test "OpenVPN container is running" {
   run ssh -o ConnectTimeout=5 \
       -o StrictHostKeyChecking=no \
@@ -75,4 +62,17 @@ setup() {
 
   assert_success
   assert_output --partial "Up"
+}
+
+# Test 7: Check if OpenVPN daemon is running in container
+@test "OpenVPN is running on server" {
+  run ssh -o ConnectTimeout=5 \
+      -o StrictHostKeyChecking=no \
+      -o UserKnownHostsFile=/dev/null \
+      -o LogLevel=ERROR \
+      -i "$SSH_KEY" \
+      root@"$VPN_IP" \
+      "docker exec openvpn pgrep openvpn"
+
+  assert_success
 }
