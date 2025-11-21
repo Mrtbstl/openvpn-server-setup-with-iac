@@ -2,6 +2,7 @@
 package_update: true
 package_upgrade: false
 packages:
+  - docker.io
   - openvpn
   - easy-rsa
   - ufw
@@ -34,8 +35,6 @@ write_files:
       group nogroup
       persist-key
       persist-tun
-      status /var/log/openvpn/openvpn-status.log
-      log /var/log/openvpn/openvpn.log
       verb 3
       explicit-exit-notify 1
 
@@ -129,9 +128,28 @@ write_files:
         chmod 600 /root/clients/$CLIENT.ovpn
       done
       
+      echo "Stop OpenVPN"
+      systemctl stop openvpn-server@server 2>/dev/null || true
+      systemctl disable openvpn-server@server 2>/dev/null || true
+      
+      # Start OpenVPN in container
+      echo "Starting OpenVPN container"
+      docker run -d --name openvpn --cap-add=NET_ADMIN --device=/dev/net/tun -p $${VPN_PORT}:1194/udp -v /etc/openvpn:/etc/openvpn:ro -v /var/log/openvpn:/var/log/openvpn --restart unless-stopped kylemanna/openvpn openvpn --config /etc/openvpn/server/server.conf      
+      # Check if the container has started or not
+      sleep 5
+      if docker ps --filter name=openvpn --filter status=running | grep -q openvpn; then
+        echo "Container started successfully!"
+      else
+        echo "ERROR: Container failed to start!"
+        docker logs openvpn
+        exit 1
+      fi
+      
       echo "OpenVPN setup completed!"
       echo "$(date '+%Y-%m-%d %H:%M:%S') - VPN Setup Completed" > /root/setup-timestamp.txt
 
 runcmd:
+  - systemctl enable docker
+  - systemctl start docker
   - mkdir -p /etc/openvpn/easy-rsa
   - bash /root/setup-vpn.sh 2>&1 | tee /var/log/vpn-setup.log
