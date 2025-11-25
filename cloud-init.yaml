@@ -3,6 +3,7 @@ package_update: true
 package_upgrade: false
 packages:
   - docker.io
+  - docker-compose
   - openvpn
   - easy-rsa
   - ufw
@@ -38,6 +39,36 @@ write_files:
       verb 3
       explicit-exit-notify 1
 
+  - path: /root/docker-compose.yml
+    permissions: '0644'
+    content: |
+      version: '3.8'
+
+      services:
+        openvpn:
+          image: kylemanna/openvpn:latest
+          container_name: openvpn
+          cap_add:
+            - NET_ADMIN
+          devices:
+            - /dev/net/tun
+          ports:
+            - "$${VPN_PORT}:1194/udp"
+          volumes:
+            - /etc/openvpn:/etc/openvpn:ro
+          restart: unless-stopped
+          command: openvpn --config /etc/openvpn/server/server.conf
+          logging:
+            driver: "json-file"
+            options:
+              max-size: "10m"
+              max-file: "3"
+
+  - path: /root/.env
+    permissions: '0644'
+    content: |
+      VPN_PORT=${vpn_port}
+
   - path: /root/setup-vpn.sh
     permissions: '0755'
     content: |
@@ -64,8 +95,6 @@ write_files:
       echo "yes" | ./easyrsa build-ca nopass
       ./easyrsa build-server-full server nopass
       ./easyrsa gen-dh
-      
-      mkdir -p /var/log/openvpn
       
       echo "Configuring firewall..."
       ufw allow 22/tcp
@@ -132,16 +161,21 @@ write_files:
       systemctl stop openvpn-server@server 2>/dev/null || true
       systemctl disable openvpn-server@server 2>/dev/null || true
       
-      # Start OpenVPN in container
+      # Start OpenVPN with Compose
       echo "Starting OpenVPN container"
-      docker run -d --name openvpn --cap-add=NET_ADMIN --device=/dev/net/tun -p $${VPN_PORT}:1194/udp -v /etc/openvpn:/etc/openvpn:ro -v /var/log/openvpn:/var/log/openvpn --restart unless-stopped kylemanna/openvpn openvpn --config /etc/openvpn/server/server.conf      
+      cd /root
+
+      # AI recommends compose down first to be idempotent
+      docker-compose down 2>/dev/null || true
+      docker-compose up -d
+
       # Check if the container has started or not
       sleep 5
-      if docker ps --filter name=openvpn --filter status=running | grep -q openvpn; then
+      if docker-compose ps --status=running | grep -q openvpn; then
         echo "Container started successfully!"
       else
         echo "ERROR: Container failed to start!"
-        docker logs openvpn
+        docker-compose logs
         exit 1
       fi
       
