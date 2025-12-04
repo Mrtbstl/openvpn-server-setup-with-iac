@@ -5,7 +5,7 @@
 !terraform.tfvars.example
 .terraform/
 .terraform.lock.hcl
-terraform.tfplan
+*.tfplan
 crash.log
 override.tf
 override.tf.json
