@@ -48,11 +48,12 @@ write_files:
         openvpn:
           image: kylemanna/openvpn:latest
           container_name: openvpn
-          network_mode: "host"
           cap_add:
             - NET_ADMIN
           devices:
             - /dev/net/tun
+          ports:
+            - "$${VPN_PORT}:1194/udp"
           volumes:
             - /etc/openvpn:/etc/openvpn:ro
           restart: unless-stopped
