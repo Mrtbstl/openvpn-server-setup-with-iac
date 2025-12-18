@@ -9,6 +9,7 @@ packages:
   - ufw
   - curl
   - iptables-persistent
+  - net-tools
 
 write_files:
   - path: /etc/sysctl.d/99-ipforward.conf
