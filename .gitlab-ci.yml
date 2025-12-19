@@ -1,8 +1,8 @@
 variables:
-  TOFU_VER: "1.10.8"
+  TOFU_VER: "1.6.2"
 
 include:
-  - component: $CI_SERVER_FQDN/components/opentofu/validate-plan@3.11.0
+  - component: $CI_SERVER_FQDN/components/opentofu/validate-plan@2.9.0
     inputs:
       opentofu_version: "1.10.8"
       cache_key: ${CI_COMMIT_REF_SLUG}
