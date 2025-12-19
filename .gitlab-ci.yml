@@ -4,11 +4,11 @@ variables:
 include:
   - component: $CI_SERVER_FQDN/components/opentofu/fmt@3.11.0
     inputs:
-      opentofu_version: $TOFU_VER
+      opentofu_version: "1.10.8"
 
   - component: $CI_SERVER_FQDN/components/opentofu/validate-plan@3.11.0
     inputs:
-      opentofu_version: $TOFU_VER
+      opentofu_version: "1.10.8"
       cache_key: ${CI_COMMIT_REF_SLUG}
       use_lockfile_for_cache_key: true
 
