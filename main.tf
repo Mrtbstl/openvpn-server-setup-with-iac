@@ -90,8 +90,8 @@ resource "null_resource" "wait_and_fetch_clients" {
         exit 1
       fi
       
-      # Wait for Cloud-init to finish (max 2 min)
-      wait_limit=120
+      # Wait for Cloud-init to finish and docker to pull image(max 3 min)
+      wait_limit=180
       elapsed=0
       while [ $elapsed -lt $wait_limit ]; do
         #CHECK WITH FILE
@@ -129,6 +129,31 @@ resource "null_resource" "wait_and_fetch_clients" {
         echo "Timeout waiting for cloud-init after \$wait_limit seconds"
         exit 1
       fi
+
+      echo "Waiting for Docker container to be ready..."
+      container_wait=30
+      elapsed=0
+
+      while [ $elapsed -lt $container_wait ]; do
+        if ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -i ${pathexpand(var.ssh_private_key_path)} -p ${var.ssh_port} \
+            ${var.ssh_user}@${scaleway_instance_ip.public.address} \
+            "docker ps --filter name=openvpn --filter status=running --format '{{.Names}}' 2>/dev/null | grep -q openvpn"; then
+            echo "Container is running"
+            break
+        fi
+        echo "Waiting for container... ($elapsed seconds)"
+        sleep 5
+        elapsed=$((elapsed + 5))
+      done
+
+      if [ $elapsed -ge $container_wait ]; then
+        echo "Warning: Container didn't start after 30s but continuing"
+      fi
+
+      # AI recommended buffer for container warmup
+      echo "Giving container time to initialize"
+      sleep 10
 
       # Download client files
       echo "Fetching client configurations..."

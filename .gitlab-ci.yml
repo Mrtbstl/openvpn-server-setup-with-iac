@@ -1,0 +1,48 @@
+image: ubuntu:22.04
+
+stages:
+  - lint
+  - validate
+
+variables:
+  TOFU_VER: "1.6.0"
+
+before_script:
+  - echo "Pipeline begins"
+  - apt-get update -qq
+  - apt-get install -y -qq --no-install-recommends wget unzip ca-certificates
+  - wget -q https://github.com/opentofu/opentofu/releases/download/v${TOFU_VER}/tofu_${TOFU_VER}_linux_amd64.zip
+  - unzip -q tofu_${TOFU_VER}_linux_amd64.zip
+  - mv tofu /usr/local/bin/
+  - chmod +x /usr/local/bin/tofu
+  - echo "OpenTofu version $(tofu version | head -1)"
+
+format:
+  stage: lint
+  script:
+    - echo "Format check"
+    - tofu fmt -check -recursive
+    - echo "Format check complete"
+  allow_failure: true
+  rules:
+  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  - if: $CI_COMMIT_BRANCH == "main"
+
+validate:
+  stage: validate
+  cache:
+    key: ${CI_COMMIT_REF_SLUG}
+    paths:
+      - .terraform/
+      - .terraform.lock.hcl
+  script:
+    - echo "Tofu validate"
+    - tofu init -backend=false
+    - tofu validate
+    - echo "Validation complete"
+  rules:
+  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    when: on_success
+  - if: $CI_COMMIT_BRANCH == "main"
+    when: on_success
+

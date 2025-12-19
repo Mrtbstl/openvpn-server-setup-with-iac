@@ -2,11 +2,14 @@
 package_update: true
 package_upgrade: false
 packages:
+  - docker.io
+  - docker-compose
   - openvpn
   - easy-rsa
   - ufw
   - curl
   - iptables-persistent
+  - net-tools
 
 write_files:
   - path: /etc/sysctl.d/99-ipforward.conf
@@ -34,10 +37,37 @@ write_files:
       group nogroup
       persist-key
       persist-tun
-      status /var/log/openvpn/openvpn-status.log
-      log /var/log/openvpn/openvpn.log
       verb 3
       explicit-exit-notify 1
+
+  - path: /root/docker-compose.yml
+    permissions: '0644'
+    content: |
+      version: '3.8'
+
+      services:
+        openvpn:
+          image: kylemanna/openvpn:latest
+          container_name: openvpn
+          network_mode: "host"
+          cap_add:
+            - NET_ADMIN
+          devices:
+            - /dev/net/tun
+          volumes:
+            - /etc/openvpn:/etc/openvpn:ro
+          restart: unless-stopped
+          command: openvpn --config /etc/openvpn/server/server.conf
+          logging:
+            driver: "json-file"
+            options:
+              max-size: "10m"
+              max-file: "3"
+
+  - path: /root/.env
+    permissions: '0644'
+    content: |
+      VPN_PORT=${vpn_port}
 
   - path: /root/setup-vpn.sh
     permissions: '0755'
@@ -65,8 +95,6 @@ write_files:
       echo "yes" | ./easyrsa build-ca nopass
       ./easyrsa build-server-full server nopass
       ./easyrsa gen-dh
-      
-      mkdir -p /var/log/openvpn
       
       echo "Configuring firewall..."
       ufw allow 22/tcp
@@ -129,9 +157,33 @@ write_files:
         chmod 600 /root/clients/$CLIENT.ovpn
       done
       
+      echo "Stop OpenVPN"
+      systemctl stop openvpn-server@server 2>/dev/null || true
+      systemctl disable openvpn-server@server 2>/dev/null || true
+      
+      # Start OpenVPN with Compose
+      echo "Starting OpenVPN container"
+      cd /root
+
+      # AI recommends compose down first to be idempotent
+      docker-compose down 2>/dev/null || true
+      docker-compose up -d
+
+      # Check if the container has started or not
+      sleep 5
+      if docker-compose ps --status=running | grep -q openvpn; then
+        echo "Container started successfully!"
+      else
+        echo "ERROR: Container failed to start!"
+        docker-compose logs
+        exit 1
+      fi
+      
       echo "OpenVPN setup completed!"
       echo "$(date '+%Y-%m-%d %H:%M:%S') - VPN Setup Completed" > /root/setup-timestamp.txt
 
 runcmd:
+  - systemctl enable docker
+  - systemctl start docker
   - mkdir -p /etc/openvpn/easy-rsa
   - bash /root/setup-vpn.sh 2>&1 | tee /var/log/vpn-setup.log
