@@ -1,11 +1,10 @@
 variables:
-  TOFU_VER: "1.6.2"
+  TOFU_VER: "1.6.3"
 
 include:
   - component: $CI_SERVER_FQDN/components/opentofu/validate-plan@2.9.0
     inputs:
       opentofu_version: "1.10.8"
-      cache_key: ${CI_COMMIT_REF_SLUG}
-      use_lockfile_for_cache_key: true
+
 
 stages: [validate, build]
