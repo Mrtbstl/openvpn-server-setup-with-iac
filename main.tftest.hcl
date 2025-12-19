@@ -29,7 +29,7 @@ run "apply_check_structure" {
   assert {
     condition = length([
       for r in scaleway_instance_security_group.vpn.inbound_rule :
-      r if (r.port == var.vpn_port && upper(r.protocol) == "UDP")
+      r if(r.port == var.vpn_port && upper(r.protocol) == "UDP")
     ]) == 1
     error_message = "UDP VPN port rule is missing on Security Group."
   }
@@ -37,11 +37,11 @@ run "apply_check_structure" {
   assert {
     condition = length([
       for r in scaleway_instance_security_group.vpn.inbound_rule :
-      r if (r.port == var.ssh_port && upper(r.protocol) == "TCP")
+      r if(r.port == var.ssh_port && upper(r.protocol) == "TCP")
     ]) == 1
     error_message = "TCP SSH port rule is missing on Security Group."
   }
-  
+
   assert {
     condition     = scaleway_instance_ip.public.address != ""
     error_message = "Public IP address was not allocated."

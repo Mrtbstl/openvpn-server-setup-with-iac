@@ -31,13 +31,13 @@ resource "scaleway_instance_security_group" "vpn" {
   outbound_default_policy = "accept"
 
   inbound_rule {
-    action = "accept"
+    action   = "accept"
     protocol = "TCP"
-    port = var.ssh_port
+    port     = var.ssh_port
   }
 
   inbound_rule {
-    action = "accept"
+    action   = "accept"
     protocol = "UDP"
     port     = var.vpn_port
   }
@@ -168,7 +168,7 @@ resource "null_resource" "wait_and_fetch_clients" {
       
       echo "Client configurations saved to: ${path.module}/clients/"
     EOT
-    
+
     interpreter = ["bash", "-c"]
   }
 
