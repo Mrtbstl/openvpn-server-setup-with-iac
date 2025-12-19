@@ -4,7 +4,7 @@ variables:
 include:
   - component: $CI_SERVER_FQDN/components/opentofu/fmt@3.11.0
     inputs:
-      opentofu_version: $TOFU_VER
+      opentofu_version: "1.6.0"
 
   - component: $CI_SERVER_FQDN/components/opentofu/validate-plan@3.11.0
     inputs:
