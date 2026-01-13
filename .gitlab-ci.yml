@@ -33,12 +33,8 @@ apply:
     - ssh-keygen -y -f /tmp/ssh_key_temp > /tmp/ssh_key.pub
     - export SSH_PUBLIC_KEY=$(cat /tmp/ssh_key.pub)
     - rm /tmp/ssh_key_temp /tmp/ssh_key.pub
-    - |
-      cat > terraform.auto.tfvars <<EOF
-      ssh_public_key = "$SSH_PUBLIC_KEY"
-      fetch_client_configs = false
-      EOF
-    
+    - echo "ssh_public_key = \"$SSH_PUBLIC_KEY\"" > terraform.auto.tfvars
+    - echo "fetch_client_configs = false" >> terraform.auto.tfvars
     - tofu init
   script:
     - tofu apply -auto-approve
@@ -67,10 +63,11 @@ test:
     - export SSH_KEY=/tmp/ssh_key
     - export BATS_LIB_PATH=/usr/local/lib/bats
   script:
-    - cat outputs.json
-    - export VPN_IP=$(jq -r '.server_public_ip.value' outputs.json)
-    - echo "Testing VPN Server: $VPN_IP"
-    - bats pipeline-vpn-my-test.bats
+    - |
+      cat outputs.json
+      export VPN_IP=$(jq -r '.server_public_ip.value' outputs.json)
+      echo "Testing VPN Server: $VPN_IP"
+      bats pipeline-vpn-my-test.bats
   after_script:
     - rm -f /tmp/ssh_key
   only:
