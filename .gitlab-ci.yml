@@ -20,7 +20,7 @@ stages: [validate, build, deploy, test, cleanup]
 
 apply:
   stage: deploy
-  image: registry.gitlab.com/letgo-turkey/intern-projects/openvpn-server-setup-with-iac/openvpn-pipeline:latest
+  image: $CI_REGISTRY_IMAGE/openvpn-pipeline:latest
   before_script:
     - eval $(ssh-agent -s)
     - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > /tmp/ssh_key
@@ -54,7 +54,7 @@ apply:
 
 test:
   stage: test
-  image: registry.gitlab.com/letgo-turkey/intern-projects/openvpn-server-setup-with-iac/openvpn-pipeline:latest
+  image: $CI_REGISTRY_IMAGE/openvpn-pipeline:latest
   needs:
     - apply
   before_script:
@@ -75,7 +75,7 @@ test:
 
 destroy:
   stage: cleanup
-  image: registry.gitlab.com/letgo-turkey/intern-projects/openvpn-server-setup-with-iac/openvpn-pipeline:latest
+  image: $CI_REGISTRY_IMAGE/openvpn-pipeline:latest
   before_script:
     - *backend_env
     
