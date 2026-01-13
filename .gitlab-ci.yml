@@ -21,6 +21,9 @@ stages: [validate, build, deploy, test, cleanup]
 apply:
   stage: deploy
   image: $CI_REGISTRY_IMAGE/openvpn-pipeline:latest
+  tags:
+    - operations
+    - terraform
   before_script:
     - eval $(ssh-agent -s)
     - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > /tmp/ssh_key
@@ -55,6 +58,9 @@ apply:
 test:
   stage: test
   image: $CI_REGISTRY_IMAGE/openvpn-pipeline:latest
+  tags:
+    - operations
+    - terraform
   needs:
     - apply
   before_script:
@@ -76,6 +82,9 @@ test:
 destroy:
   stage: cleanup
   image: $CI_REGISTRY_IMAGE/openvpn-pipeline:latest
+  tags:
+    - operations
+    - terraform
   before_script:
     - *backend_env
     
