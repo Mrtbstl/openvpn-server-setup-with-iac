@@ -1,25 +1,14 @@
-FROM ubuntu:22.04
+FROM registry.gitlab.com/components/opentofu/gitlab-opentofu:2.9.0-opentofu1.10.1-alpine
 
 LABEL maintainer="bestilmert@gmail.com"
 LABEL description="BATS, OpenTofu, Network Tools for Pipeline"
-ENV DEBIAN_FRONTEND=noninteractive
-ENV APT_OPT="--no-install-recommends"
 
-RUN apt-get update && apt-get install -y ${APT_OPT} \
-    git \
-    curl \
-    wget \
-    unzip \
-    gnupg \
-    software-properties-common \
+RUN apk update && apk add --no-cache \
+    bash \
     netcat-openbsd \
-    openssh-client \
-    iputils-ping \
-    dnsutils \
-    jq \
-    ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
+    iputils \
+    bind-tools \
+    && rm -rf /var/cache/apk/*
 
 ARG BATS_VER=v1.11.0
 RUN git clone --branch ${BATS_VER} --depth 1 \
@@ -42,13 +31,6 @@ RUN mkdir -p /usr/local/lib/bats && \
     git clone --branch ${BATS_FILE_VER} --depth 1 \
         https://github.com/bats-core/bats-file \
     /usr/local/lib/bats/bats-file
-
-ARG TOFU_VER=1.6.0
-RUN wget https://github.com/opentofu/opentofu/releases/download/v${TOFU_VER}/tofu_${TOFU_VER}_linux_amd64.zip && \
-    unzip tofu_${TOFU_VER}_linux_amd64.zip && \
-    mv tofu /usr/local/bin/ && \
-    chmod +x /usr/local/bin/tofu && \
-    rm tofu_${TOFU_VER}_linux_amd64.zip
 
 WORKDIR /workspace
 

@@ -57,6 +57,7 @@ resource "scaleway_instance_server" "vpn" {
       vpn_port     = var.vpn_port
       client_names = join(" ", var.client_names)
       server_name  = var.server_name
+      ssh_key      = var.ssh_public_key
     })
   }
 }

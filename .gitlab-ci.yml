@@ -1,12 +1,90 @@
 variables:
-  TOFU_VER: "1.6.3"
+  TOFU_VER: "1.10.1"
 
 include:
   - component: $CI_SERVER_FQDN/components/opentofu/validate-plan@2.9.0
     inputs:
-      opentofu_version: "1.6.3"
+      opentofu_version: "${TOFU_VER}"
       auto_define_backend: true
       state_name: "openvpn-production"
 
+stages: [validate, build, deploy, test, cleanup]
+.backend_env: &backend_env
+  - export TF_HTTP_ADDRESS="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/terraform/state/openvpn-production"
+  - export TF_HTTP_LOCK_ADDRESS="${TF_HTTP_ADDRESS}/lock"
+  - export TF_HTTP_UNLOCK_ADDRESS="${TF_HTTP_ADDRESS}/lock"
+  - export TF_HTTP_USERNAME="gitlab-ci-token"
+  - export TF_HTTP_PASSWORD="${CI_JOB_TOKEN}"
+  - export TF_HTTP_LOCK_METHOD="POST"
+  - export TF_HTTP_UNLOCK_METHOD="DELETE"
 
-stages: [validate, build]
+apply:
+  stage: deploy
+  image: registry.gitlab.com/letgo-turkey/intern-projects/openvpn-server-setup-with-iac/openvpn-pipeline:latest
+  before_script:
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > /tmp/ssh_key
+    - chmod 600 /tmp/ssh_key
+    - ssh-add /tmp/ssh_key
+    - rm /tmp/ssh_key
+    - ssh-add -l
+    - *backend_env
+    - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > /tmp/ssh_key_temp
+    - ssh-keygen -y -f /tmp/ssh_key_temp > /tmp/ssh_key.pub
+    - export SSH_PUBLIC_KEY=$(cat /tmp/ssh_key.pub)
+    - rm /tmp/ssh_key_temp /tmp/ssh_key.pub
+    - |
+      cat > terraform.auto.tfvars <<EOF
+      ssh_public_key = "$SSH_PUBLIC_KEY"
+      fetch_client_configs = false
+      EOF
+    
+    - tofu init
+  script:
+    - tofu apply -auto-approve
+  after_script:
+    - |
+      if [ "$CI_JOB_STATUS" = "success" ]; then
+        tofu output -json > outputs.json
+      fi
+  artifacts:
+    paths:
+      - outputs.json
+    when: on_success
+    expire_in: 1 day
+  when: manual
+  only:
+    - main
+
+test:
+  stage: test
+  image: registry.gitlab.com/letgo-turkey/intern-projects/openvpn-server-setup-with-iac/openvpn-pipeline:latest
+  needs:
+    - apply
+  before_script:
+    - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > /tmp/ssh_key
+    - chmod 600 /tmp/ssh_key
+    - export SSH_KEY=/tmp/ssh_key
+    - export BATS_LIB_PATH=/usr/local/lib/bats
+  script:
+    - cat outputs.json
+    - export VPN_IP=$(jq -r '.server_public_ip.value' outputs.json)
+    - echo "Testing VPN Server: $VPN_IP"
+    - bats vpn-pipeline-test.bats
+  after_script:
+    - rm -f /tmp/ssh_key
+  only:
+    - main
+
+destroy:
+  stage: cleanup
+  image: registry.gitlab.com/letgo-turkey/intern-projects/openvpn-server-setup-with-iac/openvpn-pipeline:latest
+  before_script:
+    - *backend_env
+    
+    - tofu init
+  script:
+    - tofu destroy -auto-approve
+  when: manual
+  only:
+    - main
