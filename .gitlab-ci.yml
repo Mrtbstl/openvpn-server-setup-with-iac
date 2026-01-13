@@ -5,7 +5,7 @@ include:
   - component: $CI_SERVER_FQDN/components/opentofu/validate-plan@2.9.0
     inputs:
       opentofu_version: "1.10.1"
-      auto_define_backend: true
+      auto_define_backend: false
       state_name: "openvpn-production"
 
 stages: [validate, build, deploy, test, cleanup]
