@@ -70,7 +70,7 @@ test:
     - cat outputs.json
     - export VPN_IP=$(jq -r '.server_public_ip.value' outputs.json)
     - echo "Testing VPN Server: $VPN_IP"
-    - bats vpn-pipeline-test.bats
+    - bats pipeline-vpn-my-test.bats
   after_script:
     - rm -f /tmp/ssh_key
   only:
