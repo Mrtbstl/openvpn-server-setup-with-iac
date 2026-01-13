@@ -49,8 +49,8 @@ apply:
     when: on_success
     expire_in: 1 day
   when: manual
-  only:
-    - main
+  #only:
+  #  - main
 
 test:
   stage: test
@@ -70,8 +70,8 @@ test:
       bats pipeline-vpn-my-test.bats
   after_script:
     - rm -f /tmp/ssh_key
-  only:
-    - main
+  #only:
+  #  - main
 
 destroy:
   stage: cleanup
@@ -83,5 +83,5 @@ destroy:
   script:
     - tofu destroy -auto-approve
   when: manual
-  only:
-    - main
+  #only:
+  #  - main
