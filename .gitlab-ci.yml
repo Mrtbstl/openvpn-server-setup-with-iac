@@ -9,6 +9,27 @@ include:
       state_name: "openvpn-production"
 
 stages: [validate, build, deploy, test, cleanup]
+
+container:
+  stage: build
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  tags:
+    - operations
+    - terraform
+  before_script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
+  script:
+    - docker build -t $CI_REGISTRY_IMAGE/openvpn-pipeline:latest .
+    - docker push $CI_REGISTRY_IMAGE/openvpn-pipeline:latest
+  rules:
+    - changes:
+        - Dockerfile
+    - if: $CI_PIPELINE_SOURCE == "manual"
+      when: manual
+      allow_failure: true
+
 .backend_env: &backend_env
   - export TF_HTTP_ADDRESS="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/terraform/state/openvpn-production"
   - export TF_HTTP_LOCK_ADDRESS="${TF_HTTP_ADDRESS}/lock"
