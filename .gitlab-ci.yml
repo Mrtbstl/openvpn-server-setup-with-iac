@@ -17,6 +17,7 @@ container:
     - docker:24.0.5-dind
   tags:
     - build
+    - operations
   variables:
     DOCKER_HOST: "tcp://docker:2375"
     DOCKER_TLS_CERTDIR: ""
