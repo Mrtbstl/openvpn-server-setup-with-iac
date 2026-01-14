@@ -33,4 +33,3 @@ RUN mkdir -p /usr/local/lib/bats && \
     /usr/local/lib/bats/bats-file
 
 WORKDIR /workspace
-
