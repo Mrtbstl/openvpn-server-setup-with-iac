@@ -63,6 +63,7 @@ apply:
     - ssh-add -l
     - *backend_env
     - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > /tmp/ssh_key_temp
+    - chmod 600 /tmp/ssh_key_temp
     - ssh-keygen -y -f /tmp/ssh_key_temp > /tmp/ssh_key.pub
     - export SSH_PUBLIC_KEY=$(cat /tmp/ssh_key.pub)
     - rm /tmp/ssh_key_temp /tmp/ssh_key.pub
