@@ -63,6 +63,8 @@ resource "scaleway_instance_server" "vpn" {
 }
 
 resource "null_resource" "wait_and_fetch_clients" {
+  count = var.fetch_client_configs ? 1 : 0
+  
   triggers = {
     server_id = scaleway_instance_server.vpn.id
     clients   = join(",", var.client_names)
@@ -72,13 +74,19 @@ resource "null_resource" "wait_and_fetch_clients" {
     command = <<-EOT
       echo "Waiting for server to be ready..."
       
+      # SSH key path from variable
+      SSH_KEY="${var.ssh_private_key_path}"
+      SERVER_IP="${scaleway_instance_ip.public.address}"
+      SSH_PORT="${var.ssh_port}"
+      SSH_USER="${var.ssh_user}"
+
       # Wait until the SSH is ready (max 1 min)
       max_attempts=12
       attempt=0
       while [ $attempt -lt $max_attempts ]; do
         if ssh -o ConnectTimeout=2 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            -i ${pathexpand(var.ssh_private_key_path)} -p ${var.ssh_port} \
-            ${var.ssh_user}@${scaleway_instance_ip.public.address} "echo 'SSH ready'" 2>/dev/null; then
+            -i "$SSH_KEY" -p "$SSH_PORT" \
+            "$SSH_USER@$SERVER_IP" "echo 'SSH ready'" 2>/dev/null; then
           echo "SSH connection established"
           break
         fi
@@ -97,8 +105,8 @@ resource "null_resource" "wait_and_fetch_clients" {
       while [ $elapsed -lt $wait_limit ]; do
         #CHECK WITH FILE
         if ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            -i ${pathexpand(var.ssh_private_key_path)} -p ${var.ssh_port} \
-            ${var.ssh_user}@${scaleway_instance_ip.public.address} \
+            -i "$SSH_KEY" -p "$SSH_PORT" \
+            "$SSH_USER@$SERVER_IP" \
             "test -f /var/lib/cloud/instance/boot-finished" 2>/dev/null; then
             echo "Cloud-init completed successfully"
             break
@@ -108,8 +116,8 @@ resource "null_resource" "wait_and_fetch_clients" {
       
         #CHECK WITH STATUS
         status=$(ssh -o ConnectTimeout=2 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-          -i ${pathexpand(var.ssh_private_key_path)} -p ${var.ssh_port} \
-          ${var.ssh_user}@${scaleway_instance_ip.public.address} \
+          -i "$SSH_KEY" -p "$SSH_PORT" \
+          "$SSH_USER@$SERVER_IP" \
           "cloud-init status 2>/dev/null || echo 'running' " 2>/dev/null)
         
         if [ "$status" = "done" ]; then
@@ -137,8 +145,8 @@ resource "null_resource" "wait_and_fetch_clients" {
 
       while [ $elapsed -lt $container_wait ]; do
         if ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            -i ${pathexpand(var.ssh_private_key_path)} -p ${var.ssh_port} \
-            ${var.ssh_user}@${scaleway_instance_ip.public.address} \
+            -i "$SSH_KEY" -p "$SSH_PORT" \
+            "$SSH_USER@$SERVER_IP" \
             "docker ps --filter name=openvpn --filter status=running --format '{{.Names}}' 2>/dev/null | grep -q openvpn"; then
             echo "Container is running"
             break
@@ -161,9 +169,9 @@ resource "null_resource" "wait_and_fetch_clients" {
       mkdir -p ${path.module}/clients
       
       for client in ${join(" ", var.client_names)}; do
-        scp -P ${var.ssh_port} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            -i ${pathexpand(var.ssh_private_key_path)} \
-            ${var.ssh_user}@${scaleway_instance_ip.public.address}:/root/clients/$client.ovpn \
+        scp -P "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -i "$SSH_KEY" \
+            "$SSH_USER@$SERVER_IP:/root/clients/$client.ovpn" \
             ${path.module}/clients/$client.ovpn 2>/dev/null && echo "Downloaded: $client.ovpn" || echo "Failed: $client.ovpn"
       done
       

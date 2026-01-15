@@ -59,7 +59,6 @@ apply:
     - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > /tmp/ssh_key
     - chmod 600 /tmp/ssh_key
     - ssh-add /tmp/ssh_key
-    - rm /tmp/ssh_key
     - ssh-add -l
     - *backend_env
     - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > /tmp/ssh_key_temp
@@ -67,12 +66,17 @@ apply:
     - ssh-keygen -y -f /tmp/ssh_key_temp > /tmp/ssh_key.pub
     - export SSH_PUBLIC_KEY=$(cat /tmp/ssh_key.pub)
     - rm /tmp/ssh_key_temp /tmp/ssh_key.pub
-    - echo "ssh_public_key = \"$SSH_PUBLIC_KEY\"" > terraform.auto.tfvars
-    - echo "fetch_client_configs = false" >> terraform.auto.tfvars
+    - |
+      cat > terraform.auto.tfvars <<EOF
+      ssh_public_key = "$SSH_PUBLIC_KEY"
+      ssh_private_key_path = "/tmp/ssh_key"
+      fetch_client_configs = false
+      EOF
     - tofu init
   script:
     - tofu apply -auto-approve
   after_script:
+    - rm /tmp/ssh_key
     - |
       if [ "$CI_JOB_STATUS" = "success" ]; then
         tofu output -json > outputs.json

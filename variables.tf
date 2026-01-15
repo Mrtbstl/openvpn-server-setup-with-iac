@@ -73,3 +73,8 @@ variable "ssh_public_key" {
   sensitive = true
   default   = ""
 }
+
+variable "fetch_client_configs" {
+  type        = bool
+  default     = false
+}
