@@ -64,7 +64,7 @@ resource "scaleway_instance_server" "vpn" {
 
 resource "null_resource" "wait_and_fetch_clients" {
   count = var.fetch_client_configs ? 1 : 0
-  
+
   triggers = {
     server_id = scaleway_instance_server.vpn.id
     clients   = join(",", var.client_names)

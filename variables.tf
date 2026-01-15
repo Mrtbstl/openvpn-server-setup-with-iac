@@ -75,6 +75,6 @@ variable "ssh_public_key" {
 }
 
 variable "fetch_client_configs" {
-  type        = bool
-  default     = false
+  type    = bool
+  default = false
 }
