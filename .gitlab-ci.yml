@@ -98,6 +98,10 @@ test:
   before_script:
     - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > /tmp/ssh_key
     - chmod 600 /tmp/ssh_key
+    - eval $(ssh-agent -s)
+    - ssh-add /tmp/ssh_key
+    - ssh-add /tmp/ssh_key
+    - echo -e "Host *\n\tStrictHostKeyChecking no\n\tUserKnownHostsFile /dev/null" > ~/.ssh/config
     - export SSH_KEY=/tmp/ssh_key
     - export BATS_LIB_PATH=/usr/local/lib/bats
   script:
