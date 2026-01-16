@@ -75,12 +75,9 @@ apply:
     - tofu init
   script:
     - tofu apply -auto-approve
+    - tofu output -json > outputs.json
   after_script:
     - rm /tmp/ssh_key
-    - |
-      if [ "$CI_JOB_STATUS" = "success" ]; then
-        tofu output -json > outputs.json
-      fi
   artifacts:
     paths:
       - outputs.json
