@@ -100,7 +100,6 @@ test:
     - chmod 600 /tmp/ssh_key
     - eval $(ssh-agent -s)
     - ssh-add /tmp/ssh_key
-    - ssh-add /tmp/ssh_key
     - echo -e "Host *\n\tStrictHostKeyChecking no\n\tUserKnownHostsFile /dev/null" > ~/.ssh/config
     - export SSH_KEY=/tmp/ssh_key
     - export BATS_LIB_PATH=/usr/local/lib/bats
@@ -112,6 +111,8 @@ test:
       bats pipeline-vpn-my-test.bats
   after_script:
     - rm -f /tmp/ssh_key
+  when: delayed
+  start_in: 3 minutes
   #only:
   #  - main
 
