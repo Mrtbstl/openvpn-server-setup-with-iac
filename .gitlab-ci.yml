@@ -65,6 +65,7 @@ apply:
     - chmod 600 /tmp/ssh_key_temp
     - ssh-keygen -y -f /tmp/ssh_key_temp > /tmp/ssh_key.pub
     - export SSH_PUBLIC_KEY=$(cat /tmp/ssh_key.pub)
+    - echo "SSH Public Key = $SSH_PUBLIC_KEY"
     - rm /tmp/ssh_key_temp /tmp/ssh_key.pub
     - |
       cat > terraform.auto.tfvars <<EOF
@@ -72,6 +73,8 @@ apply:
       ssh_private_key_path = "/tmp/ssh_key"
       fetch_client_configs = false
       EOF
+    - echo "terraform.auto.tfvars contents:"
+    - cat terraform.auto.tfvars
     - tofu init
   script:
     - tofu apply -auto-approve
@@ -98,9 +101,6 @@ test:
   before_script:
     - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > /tmp/ssh_key
     - chmod 600 /tmp/ssh_key
-    - eval $(ssh-agent -s)
-    - ssh-add /tmp/ssh_key
-    - echo -e "Host *\n\tStrictHostKeyChecking no\n\tUserKnownHostsFile /dev/null" > ~/.ssh/config
     - export SSH_KEY=/tmp/ssh_key
     - export BATS_LIB_PATH=/usr/local/lib/bats
   script:
