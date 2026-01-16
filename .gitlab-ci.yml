@@ -65,7 +65,6 @@ apply:
     - chmod 600 /tmp/ssh_key_temp
     - ssh-keygen -y -f /tmp/ssh_key_temp > /tmp/ssh_key.pub
     - export SSH_PUBLIC_KEY=$(cat /tmp/ssh_key.pub)
-    - echo "SSH Public Key = $SSH_PUBLIC_KEY"
     - rm /tmp/ssh_key_temp /tmp/ssh_key.pub
     - |
       cat > terraform.auto.tfvars <<EOF
@@ -73,8 +72,6 @@ apply:
       ssh_private_key_path = "/tmp/ssh_key"
       fetch_client_configs = false
       EOF
-    - echo "terraform.auto.tfvars contents:"
-    - cat terraform.auto.tfvars
     - tofu init
   script:
     - tofu apply -auto-approve
@@ -124,7 +121,6 @@ destroy:
     - terraform
   before_script:
     - *backend_env
-    
     - tofu init
   script:
     - tofu destroy -auto-approve
