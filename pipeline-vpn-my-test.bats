@@ -28,6 +28,12 @@ setup() {
   [ "$status" -ne 124 ]
 }
 
+# Test 4: Client configs exist as artifacts
+@test "Client configs downloaded" {
+  [ -d "clients" ]
+  [ "$(ls -A clients/*.ovpn 2>/dev/null | wc -l)" -gt 0 ]
+}
+
 # Test 5: Does Docker daemon is running?
 @test "Docker daemon is running" {
   run ssh -o ConnectTimeout=5 \

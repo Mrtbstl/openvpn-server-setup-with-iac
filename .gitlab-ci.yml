@@ -59,13 +59,13 @@ apply:
     - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > /tmp/ssh_key
     - chmod 600 /tmp/ssh_key
     - ssh-add /tmp/ssh_key
-    - ssh-add -l
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - echo -e "Host *\n\tStrictHostKeyChecking no\n\tUserKnownHostsFile /dev/null\n\tLogLevel ERROR" > ~/.ssh/config
     - *backend_env
-    - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d > /tmp/ssh_key_temp
-    - chmod 600 /tmp/ssh_key_temp
-    - ssh-keygen -y -f /tmp/ssh_key_temp > /tmp/ssh_key.pub
+    - ssh-keygen -y -f /tmp/ssh_key > /tmp/ssh_key.pub
     - export SSH_PUBLIC_KEY=$(cat /tmp/ssh_key.pub)
-    - rm /tmp/ssh_key_temp /tmp/ssh_key.pub
+    - rm /tmp/ssh_key.pub
     - |
       cat > terraform.auto.tfvars <<EOF
       ssh_public_key = "$SSH_PUBLIC_KEY"
@@ -76,13 +76,133 @@ apply:
   script:
     - tofu apply -auto-approve
     - tofu output -json > outputs.json
+    - export VPN_IP=$(jq -r '.server_public_ip.value' outputs.json)
+    - export CLIENT_NAMES=$(jq -r '.client_names.value | join(" ")' outputs.json)
+    - echo "Waiting for " $VPN_IP
+    - |
+      # Connection variables
+      SSH_KEY="/tmp/ssh_key"
+      SERVER_IP="$VPN_IP"
+      SSH_PORT=22
+      SSH_USER="root"
+
+      # Wait until the SSH is ready (max 1 min)
+      max_attempts=24
+      attempt=0
+      while [ $attempt -lt $max_attempts ]; do
+        if ssh -o ConnectTimeout=5 \
+            -i "$SSH_KEY" -p "$SSH_PORT" \
+            "$SSH_USER@$SERVER_IP" "echo 'SSH ready'" 2>/dev/null; then
+          echo "SSH connection established"
+          break
+        fi
+        echo "Attempt $((attempt + 1))/$max_attempts: Waiting for SSH"
+        sleep 5
+        attempt=$((attempt + 1))
+      done
+      
+      if [ $attempt -eq $max_attempts ]; then
+        echo "Failed to establish SSH connection after 120 seconds"
+        exit 1
+      fi
+      
+      # Wait for Cloud-init to finish and docker to pull image(max 5 min)
+      wait_limit=300
+      elapsed=0
+      while [ $elapsed -lt $wait_limit ]; do
+        #CHECK WITH FILE
+        if ssh -o ConnectTimeout=5 \
+            -i "$SSH_KEY" -p "$SSH_PORT" \
+            "$SSH_USER@$SERVER_IP" \
+            "test -f /var/lib/cloud/instance/boot-finished" 2>/dev/null; then
+            echo "Cloud-init completed successfully"
+            break
+        fi
+
+        echo "File non-existent"
+
+        #CHECK WITH STATUS
+        status=$(ssh -o ConnectTimeout=5 \
+          -i "$SSH_KEY" -p "$SSH_PORT" \
+          "$SSH_USER@$SERVER_IP" \
+          "cloud-init status 2>/dev/null || echo 'running' " 2>/dev/null)
+        
+        if echo "$status" | grep -q "done"; then
+          echo "Cloud-init status: done"
+          sleep 5
+          break
+        elif echo "$status" | grep -q "error"; then
+          echo "Cloud-init failed"
+          exit 1
+        fi
+
+        echo "Cloud-init $status ($elapsed seconds elapsed)"
+        sleep 10
+        elapsed=$((elapsed + 10))
+      done
+
+      if [ $elapsed -ge $wait_limit ]; then
+        echo "Timeout waiting for cloud-init after \$wait_limit seconds"
+        exit 1
+      fi
+
+      echo "Waiting for Docker container to be ready..."
+      container_wait=60
+      elapsed=0
+
+      while [ $elapsed -lt $container_wait ]; do
+        if ssh -o ConnectTimeout=5 \
+            -i "$SSH_KEY" -p "$SSH_PORT" \
+            "$SSH_USER@$SERVER_IP" \
+            "docker ps --filter name=openvpn --filter status=running --format '{{.Names}}' 2>/dev/null | grep -q openvpn"; then
+            echo "Container is running"
+            break
+        fi
+        echo "Waiting for container ($elapsed seconds)"
+        sleep 5
+        elapsed=$((elapsed + 5))
+      done
+
+      if [ $elapsed -ge $container_wait ]; then
+        echo "Warning: Container didn't start after ${container_wait}s but continuing"
+      fi
+
+      echo "Giving container time to initialize"
+      sleep 10
+
+      # Download client files
+      echo "Fetching client configurations..."
+      mkdir -p ./clients
+      success_count=0
+      fail_count=0
+
+      for client in $CLIENT_NAMES; do
+        if scp -o ConnectTimeout=10 \
+          -P "$SSH_PORT" -i "$SSH_KEY" \
+          "$SSH_USER@$SERVER_IP:/root/clients/$client.ovpn" "./clients/$client.ovpn" 2>/dev/null; then
+          echo "Downloaded: $client.ovpn"
+          success_count=$((success_count + 1))
+        else
+          echo "Failed to download: $client.ovpn"
+          fail_count=$((fail_count + 1))
+        fi
+      done
+      
+      echo "Summary: "
+      echo "  Successful: $success_count / Failed: $fail_count"
+      
+      if [ $success_count -eq 0 ]; then
+        echo "Error: No client configuration files were downloaded."
+        exit 1
+      fi      
   after_script:
     - rm /tmp/ssh_key
   artifacts:
     paths:
       - outputs.json
+      - clients/*.ovpn
     when: on_success
-    expire_in: 1 day
+    expire_in: 7 days
   when: manual
   #only:
   #  - main
