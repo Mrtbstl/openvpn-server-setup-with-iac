@@ -7,6 +7,12 @@ include:
       opentofu_version: "1.10.1"
       auto_define_backend: false
       state_name: "openvpn-production"
+  - project: letgo-turkey/infrastructure/shared-stages
+    ref: PE-1584
+    file:
+      - tools/mark/document.yml
+
+
 
 stages: [validate, build, deploy, test, cleanup]
 
