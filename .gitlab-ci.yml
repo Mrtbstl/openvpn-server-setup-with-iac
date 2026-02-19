@@ -9,10 +9,9 @@ include:
       auto_define_backend: false
       state_name: "openvpn-production"
   - project: letgo-turkey/infrastructure/shared-stages
-    ref: PE-1584    
+    ref: PE-1584
     file:
       - tools/mark/document.yml
-      - tools/mark/mark.toml
 
 
 
