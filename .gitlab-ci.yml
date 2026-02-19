@@ -1,5 +1,6 @@
 variables:
   OPENTOFU_VERSION: "1.10.1"
+  CONFLUENCE_PUBLISH_ENABLED: true
 
 include:
   - component: $CI_SERVER_FQDN/components/opentofu/validate-plan@2.9.0
