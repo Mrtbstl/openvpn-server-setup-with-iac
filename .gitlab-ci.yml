@@ -14,7 +14,7 @@ include:
 
 
 
-stages: [validate, build, deploy, test, cleanup]
+stages: [validate, build, deploy, test, cleanup, documentation]
 
 container:
   stage: build
