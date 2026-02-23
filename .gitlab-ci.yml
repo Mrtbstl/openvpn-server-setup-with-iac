@@ -14,9 +14,7 @@ include:
       - tools/mark/document.yml
       
 
-
-
-stages: [validate, build, deploy, test, cleanup, documentation]
+stages: [documentation, validate, build, deploy, test, cleanup]
 
 container:
   stage: build
