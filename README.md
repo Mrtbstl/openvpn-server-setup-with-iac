@@ -1,8 +1,6 @@
-<!-- Parent: How-to articles -->
-<!-- Parent: Scratch Pads -->
-<!-- Parent: Mert's Scratch Pad -->
+<!-- Parent: READMEs -->
 <!-- Content-Appearance: fixed -->
-<!-- Emoji: 🛹 -->
+<!-- Emoji: 📜 -->
 # OpenVPN Server on Scaleway with OpenTofu (IaC)
 
 This project provisions an OpenVPN server on the Scaleway cloud platform using OpenTofu. It’s a beginner Infrastructure as Code (IaC) project that automates server creation, configuration, and testing.
