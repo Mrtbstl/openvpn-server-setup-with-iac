@@ -14,8 +14,8 @@ include:
 
 confluence:
   variables:
-    #CONFLUENCE_PUBLISH_ENABLED: true
-    CONFLUENCE_DOCUMENTATION_SPACES: "PE CT"
+    CONFLUENCE_PUBLISH_ENABLED: true
+    #CONFLUENCE_DOCUMENTATION_SPACES: "PE CT"
 
 stages: [documentation, validate, build, deploy, test, cleanup]
 
