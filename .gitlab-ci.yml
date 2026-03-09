@@ -10,6 +10,7 @@ include:
       auto_define_backend: false
       state_name: "openvpn-production"
   - project: letgo-turkey/infrastructure/shared-stages
+    ref: 3.8.1
     file:
       - tools/mark/document.yml
 
