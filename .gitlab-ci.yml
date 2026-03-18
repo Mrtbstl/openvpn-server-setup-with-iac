@@ -1,5 +1,7 @@
 variables:
   OPENTOFU_VERSION: "1.10.1"
+  CONFLUENCE_PUBLISH_ENABLED: true
+  CONFLUENCE_DOCUMENTATION_SPACES: "PE"
 
 include:
   - component: $CI_SERVER_FQDN/components/opentofu/validate-plan@2.9.0
@@ -7,8 +9,12 @@ include:
       opentofu_version: "1.10.1"
       auto_define_backend: false
       state_name: "openvpn-production"
+  - project: letgo-turkey/infrastructure/shared-stages
+    ref: ${SHARED_STAGES_REF}
+    file:
+      - tools/mark/document.yml
 
-stages: [validate, build, deploy, test, cleanup]
+stages: [documentation, validate, build, deploy, test, cleanup]
 
 container:
   stage: build
